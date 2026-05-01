@@ -1,0 +1,171 @@
+services:
+  app:
+    build:
+      context: ./app
+    container_name: demo-app
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: demo_lab
+      DB_USER: demo_user
+      DB_PASSWORD: demo_pass
+      ADMIN_EMAIL: admin@demo.local
+      ADMIN_PASSWORD: admin123
+      SESSION_SECRET: lab-weak-secret
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - lab_net
+    user: "0:0"
+    read_only: false
+
+  mysql:
+    image: mysql:8.4
+    container_name: demo-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: demo_lab
+      MYSQL_USER: demo_user
+      MYSQL_PASSWORD: demo_pass
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./db/seed/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    expose:
+      - "3306"
+    networks:
+      - lab_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: demo-sonarqube
+    depends_on:
+      - sonar_db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar_db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_logs:/opt/sonarqube/logs
+      - sonar_extensions:/opt/sonarqube/extensions
+    networks:
+      - lab_net
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  sonar_db:
+    image: postgres:16
+    container_name: demo-sonar-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar_pgdata:/var/lib/postgresql/data
+    networks:
+      - lab_net
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    container_name: demo-zap
+    command:
+      - zap.sh
+      - -daemon
+      - -host
+      - "0.0.0.0"
+      - -port
+      - "8090"
+      - -config
+      - api.disablekey=true
+      - -config
+      - api.addrs.addr.name=.*
+      - -config
+      - api.addrs.addr.regex=true
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./reports/zap:/zap/wrk
+    networks:
+      - lab_net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8090/JSON/core/view/version/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+
+  kali:
+    build:
+      context: ./docker/kali
+    container_name: demo-kali
+    tty: true
+    stdin_open: true
+    command: ["/bin/bash", "-lc", "sleep infinity"]
+    volumes:
+      - ./reports:/workspace/reports
+    networks:
+      - lab_net
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  operator:
+    build:
+      context: ./docker/operator
+    container_name: demo-operator
+    tty: true
+    stdin_open: true
+    working_dir: /workspace
+    command: ["/bin/bash", "-lc", "bash /usr/local/bin/bootstrap.sh; sleep infinity"]
+    environment:
+      # Contenedor de Kali al que llaman los MCP servers
+      KALI_CONTAINER: demo-kali
+      ZAP_BASE_URL: http://zap:8090
+    volumes:
+      - ./:/workspace
+      - claude_home:/root/.claude
+      - gemini_home:/root/.gemini
+      # Docker socket — permite al operador ejecutar comandos en otros contenedores (Kali)
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - lab_net
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+
+volumes:
+  db_data:
+  sonar_data:
+  sonar_logs:
+  sonar_extensions:
+  sonar_pgdata:
+  claude_home:
+  gemini_home:
+
+networks:
+  lab_net:
+    driver: bridge

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "kali-lab": {
+      "command": "python3",
+      "args": ["/workspace/docker/operator/tools/mcp-kali.py"],
+      "env": {
+        "KALI_CONTAINER": "demo-kali"
+      }
+    },
+    "zap-lab": {
+      "command": "python3",
+      "args": ["/workspace/docker/operator/tools/mcp-zap.py"],
+      "env": {
+        "ZAP_BASE_URL": "http://zap:8090"
+      }
+    }
+  }
+}

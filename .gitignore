@@ -1,0 +1,43 @@
+# Node
+app/node_modules/
+app/.next/
+app/.env
+
+# Reportes generados (cada sesión genera los suyos)
+reports/zap/*.html
+reports/zap/*.json
+reports/zap/*.xml
+reports/sonar/*.json
+reports/sonar/*.log
+reports/findings/*.md
+reports/manual/*.png
+reports/manual/*.md
+
+# SonarQube scanner cache
+app/.scannerwork/
+
+# Archivos generados por ZAP (sesión-específicos)
+reports/zap/zap_root_ca.key
+reports/zap/zap_root_ca.cer
+reports/zap/zap.yaml
+
+# Backups
+db/backups/*.sql
+
+# Docker volumes
+.volumes/
+
+# OS
+.DS_Store
+*.swp
+*.swo
+
+# Claude
+.claude/.ralph-loop.local.md
+.claude/settings.local.json
+
+# Playwright MCP
+.playwright-mcp/
+
+# Lock files de editores
+charla/.~lock.*
